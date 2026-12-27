@@ -84,3 +84,18 @@ Answer:
 
 Do not invent a percentage or cite an outside source. Abstaining is the correct
 behavior here.
+
+## Example 4: question wording differs from the document
+
+User: "Who created it and when?" (meaning Python)
+
+Retrieval: the only meaningful question word is "created". The document says
+"started" instead, so keyword scores can be 0 for every chunk. The semantic
+scan in Step 4 still finds chunk 1, because it states who started Python and
+when. This is why retrieval never relies on keyword scores alone.
+
+Answer:
+
+> Guido van Rossum started Python in the late 1980s. The document presents
+> Python as a high-level programming language with a clean, readable syntax.
+> Source: chunk 1

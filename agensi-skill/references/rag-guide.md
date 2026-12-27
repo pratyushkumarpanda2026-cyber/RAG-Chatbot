@@ -41,6 +41,15 @@ answer from the original chunk text, never from a summary of it.
 - When evidence is insufficient, abstain: say the document does not contain the
   answer. This skill enforces that rule in Step 4 of SKILL.md.
 
+## Verification
+
+Before finalizing an answer, check each factual claim against the original
+chunk text. Claims without supporting evidence must be removed or rewritten;
+if the main claim is unsupported, abstain. Keyword scores are only a retrieval
+aid: relevance must be judged by meaning, because paraphrased questions can
+score 0 even when a relevant chunk exists. Adjacent chunks overlap by up to 50
+words so that context at chunk boundaries is preserved.
+
 ## When RAG is not the right tool
 
 - Structured database questions are often better answered with SQL.

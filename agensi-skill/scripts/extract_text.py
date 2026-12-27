@@ -2,6 +2,8 @@
 
 Usage: python3 extract_text.py <document-path>
 Prints the extracted text to stdout. Errors go to stderr with exit code 1.
+CSV output preserves the table structure: one labeled line per row with
+pipe-separated cells. Scanned PDFs (no text layer) are detected and reported.
 """
 import csv
 import os
@@ -17,11 +19,12 @@ def read_txt(path):
 
 
 def read_csv(path):
-    rows = []
     with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
-        for row in csv.reader(f):
-            rows.append(" ".join(row))
-    return "\n".join(rows)
+        rows = [row for row in csv.reader(f) if row]
+    lines = []
+    for i, row in enumerate(rows, start=1):
+        lines.append("Row %d: %s" % (i, " | ".join(row)))
+    return "\n".join(lines)
 
 
 def read_pptx(path):
@@ -56,7 +59,13 @@ def read_pdf(path):
     parts = []
     for page in reader.pages:
         parts.append(page.extract_text() or "")
-    return "\n".join(parts)
+    text = "\n".join(parts)
+    if not text.strip():
+        sys.exit(
+            "This PDF contains no extractable text. It is probably a scanned "
+            "image PDF. Run OCR on the file first, or provide a text-based PDF."
+        )
+    return text
 
 
 def load_file(path):

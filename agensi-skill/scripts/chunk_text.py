@@ -1,10 +1,13 @@
-"""Split plain text into chunks for retrieval.
+"""Split plain text into overlapping chunks for retrieval.
 
 Usage: python3 chunk_text.py <text-file> <chunks-output-file>
 Reads a UTF-8 text file and writes a JSON array to the output file:
 [{"id": 1, "text": "..."}, ...]
-Lines are kept together where possible; lines longer than MAX_WORDS are
-split on word boundaries with OVERLAP_WORDS of overlap.
+
+Lines are kept together where possible and chunks target MAX_WORDS words.
+Lines longer than MAX_WORDS are split on word boundaries. Every chunk after
+the first also starts with up to OVERLAP_WORDS words from the end of the
+previous chunk, so context is shared across chunk boundaries.
 """
 import json
 import sys
@@ -24,7 +27,7 @@ def split_long_line(line):
     return parts
 
 
-def chunk_text(text):
+def base_chunks(text):
     chunks = []
     current = ""
     current_words = 0
@@ -46,7 +49,25 @@ def chunk_text(text):
         current_words += line_words
     if current:
         chunks.append(current)
-    return [{"id": i + 1, "text": c} for i, c in enumerate(chunks)]
+    return chunks
+
+
+def add_overlap(chunks):
+    if len(chunks) < 2:
+        return chunks
+    overlapped = [chunks[0]]
+    for previous, current in zip(chunks, chunks[1:]):
+        words = previous.split()
+        if len(words) > OVERLAP_WORDS:
+            tail = " ".join(words[-OVERLAP_WORDS:])
+        else:
+            tail = previous
+        overlapped.append(tail + "\n" + current)
+    return overlapped
+
+
+def chunk_text(text):
+    return add_overlap(base_chunks(text))
 
 
 def main():
@@ -54,7 +75,7 @@ def main():
         sys.exit("Usage: python3 chunk_text.py <text-file> <chunks-output-file>")
     with open(sys.argv[1], "r", encoding="utf-8") as f:
         text = f.read()
-    chunks = chunk_text(text)
+    chunks = [{"id": i + 1, "text": c} for i, c in enumerate(chunk_text(text))]
     with open(sys.argv[2], "w", encoding="utf-8") as f:
         json.dump(chunks, f, indent=2)
     print("Wrote %d chunks to %s" % (len(chunks), sys.argv[2]))
