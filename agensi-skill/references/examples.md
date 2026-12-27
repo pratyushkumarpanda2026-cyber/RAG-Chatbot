@@ -1,8 +1,9 @@
 # Worked examples
 
-These examples show the expected answer format of this skill. They use the
-sample document below. Chunk ids depend on how `chunk_text.py` splits your own
-document, so always use the ids from your own `/tmp/chunks.json`.
+All numbers below come from a real run of `extract_text.py` and
+`chunk_text.py` (default size 250, overlap 50) on the sample document, and from
+a real `retrieve.py search` run. `tests/test_docs.py` recomputes them and fails
+if they stop matching.
 
 ## Sample document
 
@@ -43,38 +44,63 @@ Web APIs can be written with FastAPI.
 Education systems often teach Python first.
 ```
 
-With this document, `chunk_text.py` produces 2 chunks: chunk 1 holds the first
-33 lines and chunk 2 holds the last line.
+## Real chunking output
+
+```text
+Chunk count: 2
+Chunk 1: 200 words (overlap 0)
+Chunk 2: 104 words (overlap 50)
+```
+
+Chunk 1 covers lines 1-27; chunk 2 covers lines 27-34 and starts with the last
+50 words of chunk 1.
+
+## Real search output
+
+Question file containing `Who started Python?`:
+
+```json
+[
+  {"id": 1, "score": 2, "source": "sample.txt", "location": "lines 1-27"},
+  {"id": 2, "score": 2, "source": "sample.txt", "location": "lines 27-34"}
+]
+```
+
+Both chunks match: chunk 1 contains "started" and "Python"; chunk 2 contains
+"start" (line 27) and "Python". Read the full text with
+`show --chunks chunks.json --ids 1` before answering.
 
 ## Example 1: answer found in the document
 
 User: "Who started Python and when?"
 
-Retrieval: chunk 1 has the highest keyword score and contains the relevant line.
-
 Answer:
 
 > Guido van Rossum started Python in the late 1980s. Python is a high-level
 > programming language that emphasizes code readability and a clean syntax.
-> It supports procedural, object-oriented and functional programming styles.
-> Source: chunk 1
+> Source: chunk 1 (lines 1-27)
 
-## Example 2: another answer from the same chunk
+## Example 2: question wording differs from the document
 
-User: "How do decorators work?"
+User: "Who created it and when?" (meaning Python)
+
+The word "created" does not appear in the document, so a keyword search can
+return no match. Follow SKILL.md Step 5: retry with other word forms
+("started"), then `show` with neighbours, then `batch`. Chunk 1 states who
+started Python and when.
 
 Answer:
 
-> Python decorators modify the behavior of functions. A decorator is written
-> with the at sign syntax. Decorators can register functions or add logging.
-> Source: chunk 1
+> Guido van Rossum started Python in the late 1980s. The document presents
+> Python as a high-level programming language with a clean, readable syntax.
+> Source: chunk 1 (lines 1-27)
 
 ## Example 3: answer not in the document
 
 User: "What is Python's market share in 2025?"
 
-Retrieval: chunks match only the generic word "Python". A keyword score above
-zero does not mean the answer is present - judge relevance by meaning.
+The document discusses Python's features and history but gives no market share
+figures. Keyword matches on the word "Python" do not mean the answer is present.
 
 Answer:
 
@@ -82,20 +108,12 @@ Answer:
 > Python's features and history but gives no market share figures.
 > Source: none
 
-Do not invent a percentage or cite an outside source. Abstaining is the correct
-behavior here.
+Do not invent a percentage or cite an outside source. Abstaining is correct.
 
-## Example 4: question wording differs from the document
+## Example 4: conflicting passages
 
-User: "Who created it and when?" (meaning Python)
+If two chunks state different facts about the same question, show both sides
+with their IDs instead of choosing silently, for example:
 
-Retrieval: the only meaningful question word is "created". The document says
-"started" instead, so keyword scores can be 0 for every chunk. The semantic
-scan in Step 4 still finds chunk 1, because it states who started Python and
-when. This is why retrieval never relies on keyword scores alone.
-
-Answer:
-
-> Guido van Rossum started Python in the late 1980s. The document presents
-> Python as a high-level programming language with a clean, readable syntax.
-> Source: chunk 1
+> Chunk 1 (lines 1-27) says X, while chunk 2 (lines 27-34) says Y. The document
+> contains both statements and does not resolve the conflict.
